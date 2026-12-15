@@ -2,12 +2,12 @@
 
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Tests: 231 passed](https://img.shields.io/badge/tests-231%20passed-green.svg)](#-%E5%BC%80%E5%8F%91%E4%B8%8E%E6%B5%8B%E8%AF%95)
+[![Tests: 213 passed](https://img.shields.io/badge/tests-213%20passed-green.svg)](#-%E5%BC%80%E5%8F%91%E4%B8%8E%E6%B5%8B%E8%AF%95)
 [![Pydantic v2](https://img.shields.io/badge/pydantic-v2-E92063.svg)](https://docs.pydantic.dev/)
 [![Async](https://img.shields.io/badge/async-ready-green.svg)](#-%E5%85%B3%E4%BA%8E%E5%BC%82%E6%AD%A5%E8%BE%B9%E7%95%8C)
 
 > 基于 **LangGraph** 与 **大语言模型** 的自主任务规划引擎，支持动态 DAG 编排、多模态意图识别与全流程可观测性评估。
-> **UI / 任务 / DB 异步**（FastAPI backend + Motor），LLM 调用走同步客户端并由 `run_in_executor` 隔离；**非"全链路异步"**，边界见「关于异步边界」。
+> **UI / 任务 / LLM / DB 全异步**（FastAPI backend + uvicorn 持久 loop + Motor + AsyncOpenAI），边界见「关于异步边界」。
 
 **项目定位**：这是**个人学习研究项目**, 目标是"无限逼近生产可用、但不保证生产环境不崩"——重试 / 熔断 / 限流 / 健康检查等增强已具备雏形，但缺少多 worker 验证、鉴权、SLA 与容量规划。
 **请勿直接用于生产**，上线前需自行补齐认证、持久化任务队列与监控告警。
@@ -20,7 +20,7 @@
 - **可选依赖全走优雅降级** — `pyahocorasick` / `ruamel.yaml` / `orjson` / `psutil`
 - **FastAPI backend** — Dash 4.2+ 原生异步回调，基于 uvicorn 持久 event loop，无需独立后台 loop
 - **Pydantic 值对象** — `IntentModel` / `NodeExecResult`，边界校验 + IDE 补全
-- **测试护栏** — 231 单元测试 + 44 集成测试（43 MongoDB + redis）+ 全绿 CI（红黄线分离）
+- **测试护栏** — 213 单元测试 + 57 集成测试（含 MongoDB + Redis）+ 全绿 CI（红黄线分离）
 
 ______________________________________________________________________
 
@@ -33,12 +33,12 @@ ______________________________________________________________________
 - 📜 **完整历史追溯** — 任务持久化，支持断点续传、重新规划
 - 🎨 **交互式可视化** — Dash + Cytoscape 流程图交互，节点状态清晰
 - 📤 **多格式导出** — SVG / PNG / PDF / DOT / HTML / JSON
-- 🔌 **异步边界清晰** — UI 回调 / 后台任务 / DB 全异步（FastAPI backend + Motor）；LLM 为同步 SDK，经 `run_in_executor` 隔离，不阻塞 event loop
+- 🔌 **全链路异步** — UI 回调 / 后台任务 / LLM / DB 统一跑在 uvicorn 持久 loop（FastAPI backend + Motor + AsyncOpenAI），无一次性 loop 陷阱
 - 🧪 **评估套件** — 内置 Crucible 评估引擎，支持 HITL 人工审查
 - 🛡 **类生产级增强**（非生产承诺）— 重试、熔断、限流、健康检查、结构化日志；缺多 worker 验证与鉴权，详见「项目定位」
 - ⚙️ **配置工具** — 主应用内嵌 URL 驱动，可独立进程运行（端口 8051），自动从 `cog.snapshot()` 生成表单，支持热重载
 
-> 📖 **架构决策详见** [`docs/ARCH_FUTURE.md`](docs/ARCH_FUTURE.md)（UI / 任务层边界演进）与 [`docs/DESIGN_task_context.md`](docs/DESIGN_task_context.md)（TaskSession / TaskStreamState 双轨）。
+> 📖 **架构决策详见** [`docs/ARCH_FUTURE.md`](docs/ARCH_FUTURE.md)（UI / 任务层边界演进）与 [`docs/DESIGN_task_context_v2.md`](docs/DESIGN_task_context_v2.md)（TaskSession / TaskStreamState 双轨）。
 
 ______________________________________________________________________
 
@@ -63,16 +63,16 @@ ______________________________________________________________________
        │                               │
 ┌──────▼─────────────┐       ┌─────────▼──────────────────┐
 │  LLM Client        │       │  Database                   │
-│  同步 openai SDK   │       │  MongoDB (Motor 异步)        │
-│  （run_in_executor │       │  （异步——见下"关于异步边界"）│
-│   隔离，不阻塞 loop）│     └─────────────────────────────┘
+│  AsyncOpenAI       │       │  MongoDB (Motor 异步)        │
+│  （按 loop 缓存 +  │       │  （异步——见下"关于异步边界"）│
+│   Semaphore 限流）  │       └─────────────────────────────┘
 └────────────────────┘
        │
 ┌──────▼───────────────────────────────────────────────────┐
 │  取消机制（双通道）                                        │
 │  ① cancel_event（asyncio.Event，协作式）                  │
-│  ② register_abort（同步 SDK 的 httpx 层 abort）           │
-│  → 同步 LLM 调用亦可被打断，见「关键机制」                │
+│  ② register_abort（_aborts 注册表，硬取消 worker 协程）   │
+│  → 等待 LLM 响应时不再"最长等 60s"，见「关键机制」       │
 └───────────────────────────────────────────────────────────┘
 
 ┌───────────────────────────────────────────────────────────┐
@@ -97,11 +97,12 @@ ______________________________________________________________________
 - **旧问题（已解决）**：Dash WSGI backend 每次回调创建一次性 loop，导致 `asyncio.create_task` 任务被取消，同步 pymongo 是当时的妥协方案。
 - **新方案**：迁移至 Dash 4.2 + FastAPI backend（`dash[async,fastapi]`），由 uvicorn 提供持久 event loop。回调本身为 async，直接 `await` 或 `asyncio.create_task` 即可跨回调存活。
 - **数据库驱动**：从同步 pymongo 切换为异步 `motor>=3.6.0`。Motor 的 `AsyncIOMotorClient` 在首次 await 时绑定到 uvicorn 的 loop，之后跨回调复用，连接池正常。
-- **LLM 客户端：同步 `openai` SDK（不是 `AsyncOpenAI`）**。长耗时调用（单节点最长 60s）若直接在 async 回调里同步执行会卡死 uvicorn 单 loop，因此统一经 `loop.run_in_executor` 丢到线程池执行，**loop 本身不被阻塞**。代价：同步调用无法靠 `cancel_event` 协作式中断，取消需依赖 `register_abort` 在 httpx 层 abort（见「关键机制」）；这一限制与 `ARCH_FUTURE.md` §2.2 的记录一致。
-- **`async_runtime` 状态**：`infrastructure/async_runtime.py` **代码仍保留在 `infrastructure/` 下但已不再被任何运行路径引用**（`services/` 中无 import），属"可删除的死代码"。`abandon/` 目录中并没有 `async_runtime.py`（该目录归档的是 `agent_legacy.py` / `config_old.py` / `stream_manager_legacy.py` 等旧实现）。未来清理时再移入 `abandon/` 或直接删除。
+- **LLM 客户端：`AsyncOpenAI`（`infrastructure/llm/client.py`）**。异步懒加载单例，按 event loop 缓存：`get_llm_client()` 首次 `await` 时创建 `AsyncOpenAI` 与自定义 `httpx.AsyncClient`（超时 + 连接池上限），同 loop 内复用；检测到 loop 变化时重建并记 warning。`get_semaphore()` 返回绑定当前 loop 的 `asyncio.Semaphore(LLM_MAX_CONCURRENT)`，是 LLM 并发的实际上限。`aclose_llm_client()` 已挂在 `app.py` 的 FastAPI shutdown 事件中 `await`，进程退出时关闭连接池。
+- **客户端已知代价**：按 loop 缓存策略下，旧 client 绑定的 loop 已死，无法显式 `await close()`，连接池随 GC 回收（可能留 `ResourceWarning`）。生产单 loop 不触发；测试侧靠 autouse fixture 在同 loop 内调 `aclose_llm_client()` 规避。
+- **`async_runtime` 状态**：已废弃并**移入 `abandon/async_runtime.py`**，运行路径（`services/`）无任何 import，`pyproject.toml` 的 `[tool.setuptools.packages.find]` 已排除 `abandon*`，不进 wheel。归档保留作回退基线（ADR-0009 撤销条件第 4 条）。
 - **依赖变更**：`pyproject.toml` 中 motor 提升为主依赖，`db_extra` 组清空；新增 `uvicorn[standard]>=0.30.0`；dash 依赖改为 `dash[async,fastapi]>=4.4.0`。
 
-> 为什么不用 `AsyncOpenAI`：ADR-0002 曾选全链路异步（`AsyncOpenAI` + Motor），但在 WSGI 一次性 loop 下 `httpx.AsyncClient` 同样绑 loop 失效。迁移 FastAPI backend 后异步 SDK 技术上可行，但当前代码库 LLM 层仍是同步实现，且同步 SDK 配合 `run_in_executor` 在单 loop 下已能满足吞吐，故未做二次迁移。**"全链路异步"不是本项目的事实**，准确说法是"UI / 任务 / DB 异步 + LLM 同步隔离"。
+> 关于「全链路异步」的决策链：ADR-0002 曾选 `AsyncOpenAI` + Motor 全链路异步，在 WSGI 一次性 loop 下 `httpx.AsyncClient` 绑 loop 失效而作废；ADR-0001 退回同步 pymongo + `async_runtime` 妥协；迁移 FastAPI backend（ADR-0009，2026-11-23 ~ 11-25）后 uvicorn 提供持久 loop，`AsyncOpenAI` 与 Motor 才真正落地。**当前 UI 回调 / 后台任务 / LLM / DB 四层全异步**；但 `AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 仍绑 loop，故客户端层保留「按 loop 缓存」作防御，见 `client.py` 模块 docstring。
 
 ### 多角色协作的黑板通信模型
 
@@ -121,12 +122,12 @@ TaskState:
 
 **① 双通道取消**
 
-同步 LLM SDK 无法靠 `asyncio.Event` 协作式打断，因此取消走两条通道并行：
+取消走两条通道，覆盖"等待 LLM 响应中"与"节点间流转中"两种窗口：
 
 | 通道 | 作用对象 | 机制 |
 |---|---|---|
 | `cancel_event`（`utils/context.py`） | async 节点、LangGraph 流式循环 | 节点在 await 点轮询 `cancel_event.is_set()`，主动退出 |
-| `register_abort`（`infrastructure/llm/client.py`） | 同步 `openai` SDK 的 HTTP 层 | 向 httpx transport 注册 abort 回调，取消时直接断连 |
+| `register_abort`（`services/agent/commands.py`） | worker 协程与正在 `await` 的 LLM 调用 | `_aborts` 注册表硬取消 task（pop 调用）后再置 `cancel_event`；`launcher` 的 finally 负责注销 |
 
 任一通道触发即终止本次执行；两条都保留是为了覆盖"等待 LLM 响应中"与"节点间流转中"两种不同窗口。
 
@@ -264,10 +265,10 @@ task_planner/
 │       │   │   │   └── security.py
 │       │   │   ├── session.py         # 按角色代理的 CRUD 视图
 │       │   │   └── store.py           # 底层增删改查 + clear
-│       │   ├── llm/                   # LLM 调用封装（同步 SDK + 线程池隔离）
+│       │   ├── llm/                   # LLM 调用封装（AsyncOpenAI + 按 loop 缓存）
 │       │   │   ├── api.py             # 5 个业务接口（意图/规划/细化/执行/摘要）
-│       │   │   ├── client.py          # 同步 openai 客户端单例
-│       │   │   ├── core.py            # 单次调用：重试 / 超时 / run_in_executor
+│       │   │   ├── client.py          # AsyncOpenAI 单例 / Semaphore / aclose
+│       │   │   ├── core.py            # 单次调用：重试 / 超时 / 流式
 │       │   │   ├── json_utils.py      # 宽松 JSON 提取
 │       │   │   ├── validator.py       # 响应结构校验
 │       │   │   ├── errors.py          # 错误分类（可重试 / 永久失败）
@@ -327,7 +328,7 @@ task_planner/
 │       │   │   │   ├── fastapi_support.py
 │       │   │   │   └── uvicorn_support.py
 │       │   │   └── README.md          # 该模块自带文档
-│       │   ├── context.py             # OperationCancelled + cancel_event_var + register_abort
+│       │   ├── context.py             # OperationCancelled + cancel_event_var
 │       │   ├── cytoscape_adapter.py   # DAG → Cytoscape 元素
 │       │   ├── flowchart_pro.py       # 交互式 HTML 渲染
 │       │   ├── cairoviz_export.py     # cairosvg 路径的静态导出
@@ -335,7 +336,7 @@ task_planner/
 │       │   └── presentation_utils.py  # 展示辅助（耗时/字数统计）
 │       └── py.typed                   # PEP 561 类型标记
 ├── tests/
-│   ├── conftest.py                    # 共享 fixture（LLM / DB / 网络统一 mock）
+│   ├── conftest.py                    # 共享 fixture（单元 / 集成环境隔离）
 │   ├── test_package/                  # 单元 + 集成（19 个文件）
 │   │   ├── test_state_defaults.py     # state.py 默认值契约
 │   │   ├── test_commands_contract.py  # commands feedback 键名契约
@@ -398,7 +399,8 @@ task_planner/
         │   └── json_report.py
         └── hil/                       # Human-in-the-Loop 人工审查
             ├── dash_app.py            # 独立审查前端
-            └── sheet.py               # 生成待审清单```
+            └── sheet.py               # 生成待审清单
+```
 
 ______________________________________________________________________
 
@@ -691,7 +693,7 @@ black src/ tests/ && ruff check --fix src/ tests/ && pytest
 pytest                                    # 不跑 eval_live
 pytest -m eval_live --eval-live           # 只跑真实 LLM 评估
 python -m tools.eval_suite                # CLI 方式（__main__.py）
-python -m task_planner.eval_suite.hil.dash_app     # HIL 前端
+python -m tools.eval_suite.hil.dash_app           # HIL 前端
 ```
 
 ______________________________________________________________________
@@ -749,7 +751,7 @@ lsof -ti:8050
 kill $(lsof -ti:8050)
 
 # 或改端口
-echo "DASH_PORT=8051" >> .env
+echo "DASH_PORT=8052" >> .env
 ```
 
 ### ❌ 浏览器打开但点击无反应
@@ -862,7 +864,7 @@ ______________________________________________________________________
 - [LangGraph](https://langchain-ai.github.io/langgraph/) — 有向图状态机编排
 - [Dash](https://dash.plotly.com/) / [Cytoscape](https://js.cytoscape.org/) — 交互式可视化
 - [Motor](https://motor.readthedocs.io/) — 异步 MongoDB 驱动
-- [openai-python](https://github.com/openai/openai-python) / [httpx](https://www.python-httpx.org/) — 同步 LLM SDK（经 `run_in_executor` 隔离，不阻塞 event loop）
+- [openai-python](https://github.com/openai/openai-python) / [httpx](https://www.python-httpx.org/) — 异步 LLM 客户端（`AsyncOpenAI` + 自定义 `httpx.AsyncClient`）
 - [uvicorn](https://www.uvicorn.org/) — ASGI 服务器，提供持久 event loop
 - [pyvis](https://pyvis.readthedocs.io/) / [pydot](https://pypi.org/project/pydot/) / [cairosvg](https://cairosvg.org/) — 图渲染与导出
 - [ruamel.yaml](https://pypi.org/project/ruamel.yaml/)（可选）— 配置工具保留 YAML 注释
@@ -880,34 +882,32 @@ ______________________________________________________________________
 
 ## ℹ️ 已知问题
 
-### 关于异步边界（2026-11-25 迁移后的现状）
+### 关于异步边界（2026-11-26 现状）
 
-**已解决**：Dash WSGI 一次性 loop 问题——UI 回调 / 后台任务 / DB 三层已统一到 uvicorn 持久 loop。
+**已解决**：Dash WSGI 一次性 loop 问题——UI 回调 / 后台任务 / LLM / DB 四层已统一到 uvicorn 持久 loop，`AsyncOpenAI` 与 Motor 均可跨回调复用。
 
-**仍未解决（诚实标注）**：LLM 客户端是**同步 `openai` SDK**，不是 `AsyncOpenAI`。当前靠 `run_in_executor` 把阻塞调用丢进线程池，event loop 本身不被卡住，但这意味着：
+**仍需注意（按 loop 缓存的代价）**：`AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 绑定创建时的 event loop。客户端层用「按 loop 缓存」防御，`aclose_llm_client()` 挂在 FastAPI shutdown 中 `await` 关闭，但：
 
-- 取消不能直接靠 `cancel_event` 打断同步 HTTP 调用，必须配 `register_abort` 在 httpx 层 abort；
-- 线程池大小成为 LLM 并发的实际上限，不是 asyncio 信号量；
-- 严格说这不是"全链路异步"，准确表述是 **UI / 任务 / DB 异步 + LLM 同步隔离**。
-
-是否把 LLM 层迁移到 `AsyncOpenAI` 属开放问题，记录于 `docs/ARCH_FUTURE.md` §2.2。
+- loop 变化时旧 client 绑定的 loop 已死，无法显式 `await close()`，连接池随 GC 回收，可能留 `ResourceWarning`；
+- 并发上限 `asyncio.Semaphore` 是**每 loop 独立**的，生产单 loop 场景等价于全局上限；
+- `pytest-asyncio` 每用例新建 loop，靠 autouse fixture 调 `aclose_llm_client()` 在同 loop 内关闭来规避。
 
 | 层 | 选型 | 理由 |
 |---|---|---|
 | UI 回调 | async（FastAPI backend） | uvicorn 持久 loop |
 | 后台任务 | 直接 `asyncio.create_task` | 同一 loop 内跨回调存活 |
 | DB 客户端 | Motor 异步 | 绑定 uvicorn loop，连接池复用 |
-| LLM 客户端 | 同步 `openai` SDK + `run_in_executor` | 线程池隔离，loop 不阻塞；取消依赖 `register_abort` |
+| LLM 客户端 | `AsyncOpenAI`（按 loop 缓存 + Semaphore） | 真异步调用；shutdown 时 `await aclose_llm_client()` 关闭连接池 |
 
 ### 关于 `good_addons.py`
 
 它**没有被移除**，而是被重构为**独立的 Web App 通用安全增强模块**（commit `f922862`：`feat(good_addons): 将 good_addons 变成一个事实性的 web app 通用安全增强独立模块`）。设计目标是可复制到其他 Dash / Flask 项目直接使用，因此 Changelog 保留在文件内，不参与 `scripts/changelog_migrate.py` 的集中迁移。
 
-> `abandon/good_addons_old.py` 是它的**旧版实现**，两者不要混淆：现在生效的是 `utils/good_addons.py`。
+> `abandon/good_addons_old.py` 是它的**旧版实现**，两者不要混淆：现在生效的是 `utils/good_addons/` 子包。
 
 ### 关于 `async_runtime.py`
 
-**代码仍在 `infrastructure/async_runtime.py`，没有被移进 `abandon/`**——只是运行路径（`services/`）已无任何 import，属死代码。保留是为了万一 FastAPI backend 出问题可快速回退（对应 ADR-0009 撤销条件第 4 条）。清理动作留待后续单独 PR。
+**已移入 `abandon/async_runtime.py`**（见项目结构），运行路径（`services/`）已无任何 import，不参与运行、不进 wheel。保留归档是为了万一 FastAPI backend 出问题可快速回退（对应 ADR-0009 撤销条件第 4 条）。
 
 ### 关于 `CHANGELOG.md`
 
@@ -951,14 +951,14 @@ ______________________________________________________________________
 | 2026-11-25 | ADR-0009 按落地结果修订，TaskContext 设计拆 v1/v2 | `docs/adr/` / `docs/DESIGN_task_context*.md` |
 | 2026-11-25 | TaskState 补充 task_id 可选字段，refine 节点清理 TODO | `core/graph/state.py` / `core/graph/nodes/refine.py` |
 | 2026-11-25 | 修复配置项重复声明被静默丢弃与 section 未注册 | `infrastructure/cog/` |
-| 2026-11-24 | good_addons 重构为独立模块（web app 通用安全增强） | `utils/good_addons.py` 等 |
+| 2026-11-24 | good_addons 重构为独立模块（web app 通用安全增强） | `utils/good_addons/` 等 |
 | 2026-11-23 | FastAPI backend 迁移系列：主应用迁移、DB 异步驱动、全链路适配、CI/test 调整等（首轮试迁移，后于 11-25 定型） | 见 ADR-0009 |
 | 2026-10-14 | DB 客户端从 Motor 迁移到同步 pymongo（旧 WSGI 架构下的妥协） | `core/db/*` |
 | 2026-10-14 | Changelog 集中至 `CHANGELOG.md` | 11 个源文件 |
 | 2026-10-14 | `set_req_id` 有值复用——修复同任务多 req_id | `logger_setup.py` |
 | 2026-10-14 | Pydantic 值对象引入（`IntentModel` / `NodeExecResult`） | `schemas.py` / `_executor.py` |
 | 2026-10-14 | MongoDB 集成测试（43 个） | `tests/test_package/test_mongodb.py` |
-| 2026-10-14 | `TaskSession` 死字段清理 + 双轨边界文档化 | `agent/session.py` / `docs/DESIGN_task_context.md` |
+| 2026-10-14 | `TaskSession` 死字段清理 + 双轨边界文档化 | `agent/session.py` / `docs/DESIGN_task_context_v1.md` |
 
 完整历史：`CHANGELOG.md` + `git log`
 

@@ -56,7 +56,7 @@ async def save_node(state: TaskState, config: RunnableConfig) -> dict[str, Any]:
         }
 
     except Exception as e:
-        fallback_id = f"local-{uuid.uuid4().hex[:12]}"
+        fallback_id = f"local-{uuid.uuid7().hex[:12]}"
         logger.warning(
             "[Graph] save_node DB 写入失败，降级为本地 ID: %s | err=%s",
             fallback_id,

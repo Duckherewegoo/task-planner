@@ -404,7 +404,7 @@ class ProFlowchartRenderer:
             base_html = net.generate_html()
 
             cards = self._build_card_data(nodes)
-            uid = uuid.uuid4().hex[:8]
+            uid = uuid.uuid7[:8]
             data_script = (
                 f'<script type="application/json" id="flowchart-data-{uid}">'
                 f"{json.dumps(cards, ensure_ascii=False)}"

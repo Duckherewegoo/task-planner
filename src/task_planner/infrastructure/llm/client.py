@@ -11,12 +11,15 @@
      - 任何"进程内创建多个 loop"的场景
 
    本文件用"按 loop 缓存"策略——检测到当前 loop 与缓存的 loop
-   不同时，重新创建（旧对象让 GC 回收，无法显式关闭因为 loop 已死）。
+   不同时，重新创建。旧对象绑定的 loop 已死，无法显式 await 关闭，
+   连接池只能随 GC 回收（可能留 ResourceWarning）。这是该策略的已知
+   代价，不是已解决的问题：测试侧靠 autouse fixture 调
+   aclose_llm_client() 在同 loop 内关闭来规避。
 
 ✅ 关于 aclose（已迁移 FastAPI/ASGI）：
    项目已迁 Dash(backend="fastapi")，app.py 的 shutdown 事件里
    await aclose_llm_client() 已挂上，进程退出时连接池会被正确关闭。
-   atexit 兜底保留但不再是主要路径。
+   atexit 不再是清理路径，仅在 shutdown 未执行时给出一条提示。
 
 ⚠️ 关于 app.py 的 loop 炸弹：
    app.py 已移除模块级 asyncio.run(init_db())，改为 FastAPI startup
@@ -49,8 +52,6 @@ _client_lock_loop: asyncio.AbstractEventLoop | None = None
 
 _semaphore: asyncio.Semaphore | None = None
 _semaphore_loop: asyncio.AbstractEventLoop | None = None
-
-_dashscope_available = False
 
 
 def _get_client_lock() -> asyncio.Lock:
@@ -89,7 +90,7 @@ async def get_llm_client() -> AsyncOpenAI | None:
         无法 await aclose；连接池随 GC 回收，可能留 ResourceWarning）
       - USE_MOCK_LLM 或无 API key 时返回 None
     """
-    global _client, _client_loop, _dashscope_available
+    global _client, _client_loop
 
     loop = asyncio.get_running_loop()
 
@@ -135,15 +136,23 @@ async def get_llm_client() -> AsyncOpenAI | None:
                 http_client=http_client,
             )
             _client_loop = loop
-            _dashscope_available = True
             logger.info(
                 "[LLMClient] AsyncOpenAI 客户端就绪 (base=%s, max_conn=%d)",
                 base_url,
                 _hub.dev.LLM_MAX_CONCURRENT,
             )
         except ImportError:
-            logger.error("[LLMClient] openai 未安装: pip install openai")
+            # openai 在模块顶层已导入，能走到这里的只可能是 httpx
+            logger.error("[LLMClient] httpx 未安装: pip install httpx")
             return None
+        except Exception:
+            # 构造失败时 http_client 可能已建好，先关掉再上抛
+            if "http_client" in locals():
+                try:
+                    await http_client.aclose()
+                except Exception as e:
+                    logger.warning("[LLMClient] 清理未接管的 http_client 失败: %s", e)
+            raise
 
     return _client
 
@@ -155,7 +164,7 @@ async def aclose_llm_client() -> None:
     ✅ 已在 app.py 的 FastAPI shutdown 事件中 await 调用。
     也用于测试的 autouse fixture 避免跨 loop 泄漏。
     """
-    global _client, _client_loop, _dashscope_available
+    global _client, _client_loop
     if _client is None:
         return
     try:
@@ -168,7 +177,6 @@ async def aclose_llm_client() -> None:
     finally:
         _client = None
         _client_loop = None
-        _dashscope_available = False
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -176,21 +184,27 @@ async def aclose_llm_client() -> None:
 # ═══════════════════════════════════════════════════════════════════
 def _atexit_close() -> None:
     """
-    进程退出时尽力关闭客户端。
+    进程退出时仅给出提示，不再尝试关闭。
 
-    ⚠️ atexit 是同步上下文——无法 await。策略：
-       开一个临时 loop 跑 aclose_llm_client()。
-       - 若当前进程无活跃 loop → 能成功
-       - 若原 loop 已死 → 会抛异常，只记 warning
+    atexit 是同步上下文，无法 await；原来用 asyncio.run() 开一个临时
+    loop 去 await aclose_llm_client()，但 _client 绑定的是 uvicorn 那条
+    已死的 loop，在新 loop 里 close() 必然抛 "Event loop is closed"——
+    关不掉，还每次退出都留一条假 warning 和一个 ResourceWarning。
 
-    本函数是"尽力而为"，不是"可靠清理"。
+    正常路径下 FastAPI shutdown 已 await 关闭，atexit 时 _client 应为
+    None；若非 None，说明 shutdown 没跑或中途失败，此时记一条 warning
+    即可，不做徒劳的关闭尝试。
     """
+    global _client, _client_loop
     if _client is None:
         return
-    try:
-        asyncio.run(aclose_llm_client())
-    except Exception as e:
-        logger.warning("[LLMClient] atexit 关闭失败（loop 已死或不可用）: %s", e)
+    logger.warning(
+        "[LLMClient] 进程退出时仍有未关闭的客户端——shutdown 钩子可能未执行，"
+        "连接池将随 GC 回收"
+    )
+    # 只断引用，避免在 GC 时再被 atexit 二次触碰
+    _client = None
+    _client_loop = None
 
 
 # 挂 sys 抗 importlib.reload——与 workflow.py 同策略

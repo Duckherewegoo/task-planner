@@ -89,8 +89,8 @@ def get_req_id() -> str:
 
 
 def _make_req_id() -> str:
-    """生成 8 字符短请求 ID"""
-    return uuid.uuid7().hex[:-8]
+    """生成请求ID"""
+    return uuid.uuid7().hex
 
 
 def propagate_req_id() -> contextvars.Context:

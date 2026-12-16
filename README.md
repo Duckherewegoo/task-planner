@@ -2,43 +2,50 @@
 
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Tests: 213 passed](https://img.shields.io/badge/tests-213%20passed-green.svg)](#-%E5%BC%80%E5%8F%91%E4%B8%8E%E6%B5%8B%E8%AF%95)
+![Tests: 213 passed](https://img.shields.io/badge/tests-213%20passed-green.svg)
 [![Pydantic v2](https://img.shields.io/badge/pydantic-v2-E92063.svg)](https://docs.pydantic.dev/)
-[![Async](https://img.shields.io/badge/async-ready-green.svg)](#-%E5%85%B3%E4%BA%8E%E5%BC%82%E6%AD%A5%E8%BE%B9%E7%95%8C)
+![Async](https://img.shields.io/badge/async-ready-green.svg)
 
 > 基于 **LangGraph** 与 **大语言模型** 的自主任务规划引擎，支持动态 DAG 编排、多模态意图识别与全流程可观测性评估。
-> **UI / 任务 / LLM / DB 全异步**（FastAPI backend + uvicorn 持久 loop + Motor + AsyncOpenAI），边界见「关于异步边界」。
+> **UI / 任务 / LLM / DB 全异步**（FastAPI backend + uvicorn 持久 loop + Motor + AsyncOpenAI）。
 
-**项目定位**：这是**个人学习研究项目**, 目标是"无限逼近生产可用、但不保证生产环境不崩"——重试 / 熔断 / 限流 / 健康检查等增强已具备雏形，但缺少多 worker 验证、鉴权、SLA 与容量规划。
-**请勿直接用于生产**，上线前需自行补齐认证、持久化任务队列与监控告警。
+______________________________________________________________________
 
-**工程特性**
+## 🎯 项目定位
 
-- **配置系统** — `cog` 包，scope 分级 + 密钥 `from_env` 强制
-- **违禁词库** — AC 自动机 + 白名单子串豁免 + block/review 分级
-- **无缝配置抽屉** — 主应用右下角悬浮入口（URL 驱动路由），支持热重载；另保留 `task-planner-config` 独立 CLI 降级路径
-- **可选依赖全走优雅降级** — `pyahocorasick` / `ruamel.yaml` / `orjson` / `psutil`
-- **FastAPI backend** — Dash 4.2+ 原生异步回调，基于 uvicorn 持久 event loop，无需独立后台 loop
-- **Pydantic 值对象** — `IntentModel` / `NodeExecResult`，边界校验 + IDE 补全
-- **测试护栏** — 213 单元测试 + 57 集成测试（含 MongoDB + Redis）+ 全绿 CI（红黄线分离）
+**个人学习研究项目**，目标是"无限逼近生产可用、但不保证生产环境不崩"。重试 / 熔断 / 限流 / 健康检查等增强已具备雏形，但缺少多 worker 验证、鉴权、SLA 与容量规划。**请勿直接用于生产**，上线前需自行补齐认证、持久化任务队列与监控告警。
 
 ______________________________________________________________________
 
 ## ✨ 核心特性
 
+**规划与执行**
+
 - 🧠 **智能意图识别** — LLM 精准理解需求，自动判断是否需要规划
 - 📊 **动态 DAG 生成** — 复杂任务拆解为原子节点，自动构建依赖关系图
 - 🔄 **流式执行与实时反馈** — FastAPI 持久 loop 驱动流式推送，前端轮询更新流程图
-- ✅ **节点级人工确认** — 支持标记完成/跳过/失败，精细控制执行流程
+- ✅ **节点级人工确认** — 支持标记完成 / 跳过 / 失败，精细控制执行流程
 - 📜 **完整历史追溯** — 任务持久化，支持断点续传、重新规划
+- 🧪 **评估套件** — 内置 Crucible 评估引擎，支持 HITL 人工审查
+
+**可视化与导出**
+
 - 🎨 **交互式可视化** — Dash + Cytoscape 流程图交互，节点状态清晰
 - 📤 **多格式导出** — SVG / PNG / PDF / DOT / HTML / JSON
-- 🔌 **全链路异步** — UI 回调 / 后台任务 / LLM / DB 统一跑在 uvicorn 持久 loop（FastAPI backend + Motor + AsyncOpenAI），无一次性 loop 陷阱
-- 🧪 **评估套件** — 内置 Crucible 评估引擎，支持 HITL 人工审查
-- 🛡 **类生产级增强**（非生产承诺）— 重试、熔断、限流、健康检查、结构化日志；缺多 worker 验证与鉴权，详见「项目定位」
-- ⚙️ **配置工具** — 主应用内嵌 URL 驱动，可独立进程运行（端口 8051），自动从 `cog.snapshot()` 生成表单，支持热重载
 
-> 📖 **架构决策详见** [`docs/ARCH_FUTURE.md`](docs/ARCH_FUTURE.md)（UI / 任务层边界演进）与 [`docs/DESIGN_task_context_v2.md`](docs/DESIGN_task_context_v2.md)（TaskSession / TaskStreamState 双轨）。
+**架构与工程**
+
+- 🔌 **全链路异步** — UI 回调 / 后台任务 / LLM / DB 统一跑在 uvicorn 持久 loop（FastAPI backend + Motor + AsyncOpenAI），无一次性 loop 陷阱；Dash 4.2+ 原生异步回调，无需独立后台 loop
+- ⚙️ **配置系统** — `cog` 包，scope 分级 + 密钥 `from_env` 强制；自动从 `cog.snapshot()` 生成表单
+- ⚙️ **无缝配置抽屉** — 主应用右下角悬浮入口（URL 驱动路由），支持热重载；另保留 `task-planner-config` 独立 CLI 降级路径（端口 8051）
+- 🧱 **Pydantic 值对象** — `IntentModel` / `NodeExecResult`，边界校验 + IDE 补全
+- 🛡 **违禁词库** — AC 自动机 + 白名单子串豁免 + block/review 分级
+- 📦 **可选依赖全走优雅降级** — `pyahocorasick` / `ruamel.yaml` / `orjson` / `psutil`
+
+**质量与护栏**
+
+- 🛡 **类生产级增强**（非生产承诺）— 重试、熔断、限流、健康检查、结构化日志；缺多 worker 验证与鉴权
+- 🧪 **测试护栏** — 213 单元测试 + 57 集成 / 评估测试（含 MongoDB + Redis）+ 全绿 CI（红黄线分离）
 
 ______________________________________________________________________
 
@@ -80,8 +87,6 @@ ______________________________________________________________________
 │  InMemorySessionStore（默认） / RedisSessionStore（可选） │
 └───────────────────────────────────────────────────────────┘
 
-（⚠️ 上图为当前架构示意；历史架构见「关于异步边界」）
-
 ┌───────────────────────────────────────────────┐
 │  旁路（可选，独立进程）：                      │
 │  ┌────────────────────────┐                   │
@@ -92,19 +97,26 @@ ______________________________________________________________________
 └───────────────────────────────────────────────┘
 ```
 
-### 关于异步边界（2026-11-23 ~ 11-25 迁移：FastAPI backend）
+### 关于异步边界（当前方案）
 
-- **旧问题（已解决）**：Dash WSGI backend 每次回调创建一次性 loop，导致 `asyncio.create_task` 任务被取消，同步 pymongo 是当时的妥协方案。
-- **新方案**：迁移至 Dash 4.2 + FastAPI backend（`dash[async,fastapi]`），由 uvicorn 提供持久 event loop。回调本身为 async，直接 `await` 或 `asyncio.create_task` 即可跨回调存活。
-- **数据库驱动**：从同步 pymongo 切换为异步 `motor>=3.6.0`。Motor 的 `AsyncIOMotorClient` 在首次 await 时绑定到 uvicorn 的 loop，之后跨回调复用，连接池正常。
-- **LLM 客户端：`AsyncOpenAI`（`infrastructure/llm/client.py`）**。异步懒加载单例，按 event loop 缓存：`get_llm_client()` 首次 `await` 时创建 `AsyncOpenAI` 与自定义 `httpx.AsyncClient`（超时 + 连接池上限），同 loop 内复用；检测到 loop 变化时重建并记 warning。`get_semaphore()` 返回绑定当前 loop 的 `asyncio.Semaphore(LLM_MAX_CONCURRENT)`，是 LLM 并发的实际上限。`aclose_llm_client()` 已挂在 `app.py` 的 FastAPI shutdown 事件中 `await`，进程退出时关闭连接池。
-- **客户端已知代价**：按 loop 缓存策略下，旧 client 绑定的 loop 已死，无法显式 `await close()`，连接池随 GC 回收（可能留 `ResourceWarning`）。生产单 loop 不触发；测试侧靠 autouse fixture 在同 loop 内调 `aclose_llm_client()` 规避。
-- **`async_runtime` 状态**：已废弃并**移入 `abandon/async_runtime.py`**，运行路径（`services/`）无任何 import，`pyproject.toml` 的 `[tool.setuptools.packages.find]` 已排除 `abandon*`，不进 wheel。归档保留作回退基线（ADR-0009 撤销条件第 4 条）。
-- **依赖变更**：`pyproject.toml` 中 motor 提升为主依赖，`db_extra` 组清空；新增 `uvicorn[standard]>=0.30.0`；dash 依赖改为 `dash[async,fastapi]>=4.4.0`。
+2026-11-23 ~ 11-25 迁移至 Dash + FastAPI backend（`dash[async,fastapi]`），由 uvicorn 提供持久 event loop。回调本身为 async，直接 `await` 或 `asyncio.create_task` 即可跨回调存活；**当前 UI 回调 / 后台任务 / LLM / DB 四层全异步**。
 
-> 关于「全链路异步」的决策链：ADR-0002 曾选 `AsyncOpenAI` + Motor 全链路异步，在 WSGI 一次性 loop 下 `httpx.AsyncClient` 绑 loop 失效而作废；ADR-0001 退回同步 pymongo + `async_runtime` 妥协；迁移 FastAPI backend（ADR-0009，2026-11-23 ~ 11-25）后 uvicorn 提供持久 loop，`AsyncOpenAI` 与 Motor 才真正落地。**当前 UI 回调 / 后台任务 / LLM / DB 四层全异步**；但 `AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 仍绑 loop，故客户端层保留「按 loop 缓存」作防御，见 `client.py` 模块 docstring。
+| 层 | 选型 | 理由 |
+|---|---|---|
+| UI 回调 | async（FastAPI backend） | uvicorn 持久 loop |
+| 后台任务 | 直接 `asyncio.create_task` | 同一 loop 内跨回调存活 |
+| DB 客户端 | Motor 异步 | 绑定 uvicorn loop，连接池复用 |
+| LLM 客户端 | `AsyncOpenAI`（按 loop 缓存 + Semaphore） | 真异步调用；shutdown 时 `await aclose_llm_client()` 关闭连接池 |
 
-### 多角色协作的黑板通信模型
+**数据库**：从同步 pymongo 切换为异步 `motor>=3.6.0`，`AsyncIOMotorClient` 在首次 await 时绑定到 uvicorn 的 loop，之后跨回调复用，连接池正常；pymongo 作为底层依赖保留。
+
+**LLM 客户端**（`infrastructure/llm/client.py`）：异步懒加载单例，按 event loop 缓存。`get_llm_client()` 首次 `await` 时创建 `AsyncOpenAI` 与自定义 `httpx.AsyncClient`（超时 + 连接池上限），同 loop 内复用，检测到 loop 变化时重建并记 warning。`get_semaphore()` 返回绑定当前 loop 的 `asyncio.Semaphore(LLM_MAX_CONCURRENT)`，是 LLM 并发的实际上限。`aclose_llm_client()` 已挂在 `app.py` 的 FastAPI shutdown 事件中 `await`，进程退出时关闭连接池。`AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 仍绑 loop，故客户端层保留「按 loop 缓存」作防御，见 `client.py` 模块 docstring。
+
+**依赖变更**：`pyproject.toml` 中 motor 提升为主依赖，`db_extra` 组清空；新增 `uvicorn[standard]>=0.30.0`；dash 依赖改为 `dash[async,fastapi]>=4.4.0`。
+
+**会话存储**：可插拔，由 `SessionStore Protocol` 约束，默认 `InMemorySessionStore`，可选 `RedisSessionStore`。
+
+### 状态契约：多角色协作的黑板通信模型
 
 ```text
 TaskState:
@@ -122,18 +134,16 @@ TaskState:
 
 **① 双通道取消**
 
-取消走两条通道，覆盖"等待 LLM 响应中"与"节点间流转中"两种窗口：
+覆盖"等待 LLM 响应中"与"节点间流转中"两种窗口，任一通道触发即终止本次执行。
 
 | 通道 | 作用对象 | 机制 |
 |---|---|---|
 | `cancel_event`（`utils/context.py`） | async 节点、LangGraph 流式循环 | 节点在 await 点轮询 `cancel_event.is_set()`，主动退出 |
 | `register_abort`（`services/agent/commands.py`） | worker 协程与正在 `await` 的 LLM 调用 | `_aborts` 注册表硬取消 task（pop 调用）后再置 `cancel_event`；`launcher` 的 finally 负责注销 |
 
-任一通道触发即终止本次执行；两条都保留是为了覆盖"等待 LLM 响应中"与"节点间流转中"两种不同窗口。
-
 **② `start_stream` 重复启动防护**
 
-同一 `task_id` 重复点击"开始执行"曾会拉起第二个 runner，两个 loop 并发写同一 `TaskStreamState`，导致前端流程图跳变。现在启动前先查 `_runner_tasks`，已存在且未完成则直接复用，不再新建。
+同一 `task_id` 重复点击"开始执行"曾会拉起第二个 runner，两个 loop 并发写同一 `TaskStreamState`，导致前端流程图跳变。2026-11-26 的边界防御让 `start_stream` 对重复启动直接 `raise RuntimeError`，不再新建 runner。
 
 **③ `resume_stream` 的覆盖清理**
 
@@ -142,6 +152,222 @@ TaskState:
 **④ `_resume_locks` 只增不减的修复**
 
 `services/stream/cleaner.py` 的 `_resume_locks` 是 `dict[task_id, asyncio.Lock]`，原实现只写入不删除，长会话下无界增长（内存泄漏）。现在在 stream 状态清理时同步 `pop` 对应锁，字典规模随活跃任务数收敛。
+
+______________________________________________________________________
+
+## 🚀 快速开始
+
+### 环境要求
+
+- **Python 3.14+**（`StrEnum` / `NotRequired` / PEP 649 / PEP 695 原生）
+- **MongoDB**（本地或远程）
+- **LLM API Key**（OpenAI 兼容接口，如 DashScope）
+
+### 依赖项
+
+- `motor>=3.6.0`（异步 MongoDB 驱动，适配 FastAPI backend 持久 loop）；pymongo 作为底层依赖保留
+- 可选加速：`orjson`、`pyahocorasick`、`ruamel.yaml`、`psutil`
+- 运行时：`uvicorn[standard]>=0.30.0`；Dash：`dash[async,fastapi]>=4.4.0`
+
+### 1. 安装
+
+```bash
+git clone https://github.com/Duckherewegoo/task-planner.git task-planner
+cd ./task-planner
+
+# 核心依赖
+pip install -e .
+
+# 可选加速 + 开发依赖
+pip install -e ".[orjson,dev]"
+```
+
+### 2. 起 MongoDB
+
+**方式 A：Docker（推荐）**
+
+```bash
+docker run -d --name task_mongodb -p 27017:27017 mongo:7.0
+```
+
+**方式 B：本地 mongod**
+
+```bash
+sudo systemctl start mongod
+```
+
+**完整使用流程**
+
+```bash
+# ── 开发模式（只 mongodb）──
+docker compose up -d
+task-planner                        # 主应用在宿主机跑
+
+# ── 生产模式（全容器）──
+export DASHSCOPE_API_KEY=sk-xxx
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+# ── 生产 + 配置工具 ──
+docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+    --profile config up -d
+
+# ── 看日志 ──
+docker compose logs -f app
+
+# ── 停 ──
+docker compose down                 # 停服务，保留数据卷
+docker compose down -v              # 停服务 + 删数据卷（危险）
+```
+
+### 3. 配置 `.env`
+
+在项目根目录创建 `.env`（参考 `.env.example`）：
+
+```bash
+# ── LLM（密钥类字段：必须从环境变量读，禁止落盘到 YAML）──
+DASHSCOPE_API_KEY=your_api_key
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+USE_MOCK_LLM=false              # 开发调试可设 true，跳过真实调用
+
+# ── MongoDB ──
+MONGO_HOST=localhost            # Docker Compose 网络里可用 "task_mongodb"
+MONGO_PORT=27017
+MONGO_DB=task_planner_db       # 集成测试库名须以 _test 结尾，否则跳过
+
+# ── 日志 ──
+DEBUG=false                     # 默认 false（生产安全）；调试时设 true
+LOG_CONSOLE_LEVEL=INFO
+
+# ── Checkpointer ──
+CHECKPOINTER_TYPE=memory        # memory / sqlite / postgres
+
+# ── 说明 ──
+# 其他普通配置（超时、并发、端口等）请改 config/schema.yaml。
+# 用户级偏好（主题、UI 端口）请改 config/user.yaml，见该文件内注释。
+```
+
+### 4. 启动
+
+```bash
+# 方式 A：pip 安装的入口
+task-planner
+
+# 方式 B：模块运行
+python -m task_planner.main.app
+```
+
+启动入口是 `src/task_planner/main/app.py`（FastAPI backend + uvicorn，等价于 `uvicorn task_planner.main.app:server`）。浏览器访问 <http://localhost:8050>。
+
+______________________________________________________________________
+
+## ⚙️ 配置说明
+
+### 读取顺序与密钥规则
+
+```text
+环境变量（仅 from_env=true 的字段，如密钥）
+        ↓ 覆盖
+config/user.yaml（仅 scope=user 的字段）
+        ↓ 覆盖
+config/schema.yaml（默认值）
+```
+
+**密钥类字段（如 `DASHSCOPE_API_KEY`）永远不落盘**，只从环境变量读——`schema.yaml` 里以 `from_env: true` 声明，运行时经 `ConfigEntry` 护栏校验。完整配置声明见 `config/schema.yaml`；配置中枢代码见 `src/task_planner/infrastructure/cog/`。
+
+### 配置项
+
+| 变量 | 说明 | 默认值 / 备注 |
+|---|---|---|
+| `DASHSCOPE_API_KEY` | LLM API Key | 必填 |
+| `DASHSCOPE_BASE_URL` | API Base URL | DashScope 兼容模式 |
+| `USE_MOCK_LLM` | 跳过真实 LLM 调用（开发 / 评估） | `false` |
+| `MONGO_HOST` | MongoDB 主机 | `localhost`（宿主机跑应用时）；Docker 网络内用 `task_mongodb` |
+| `MONGO_PORT` | MongoDB 端口 | `27017` |
+| `MONGO_DB` | 数据库名 | `task_planner_db`（`*_test` 结尾才跑集成测试） |
+| `DEBUG` | 调试模式 | `false` |
+| `LOG_CONSOLE_LEVEL` | 控制台日志级别 | `INFO`（`DEBUG=true` 时为 `DEBUG`） |
+| `CHECKPOINTER_TYPE` | LangGraph checkpoint 后端 | `memory` |
+| `CHECKPOINT_DB_PATH` | SQLite 路径（type=sqlite 时） | `checkpoints.db` |
+| `LLM_MAX_CONCURRENT` | 最大并发 LLM 请求 | `10` |
+| `LLM_TIMEOUT` | LLM 请求超时（秒） | `120` |
+| `LLM_MAX_RETRIES` | 重试次数 | `3` |
+| `LLM_NODE_TIMEOUT` | 单节点执行超时（秒） | `60` |
+| `DASH_HOST` | Dash 监听地址 | `0.0.0.0` |
+| `DASH_PORT` | Dash 监听端口 | `8050` |
+
+### 修改配置的方式
+
+按身份选择：
+
+| 身份 | 方式 | 影响范围 |
+|---|---|---|
+| 用户 | 主应用配置抽屉，或启动 `task-planner-config` 改字段后保存 | 只影响 `config/user.yaml` 和 `.env` |
+| 用户 | 编辑 `config/user.yaml` | 仅 `scope=user` 的字段生效（防越权） |
+| 开发者 | 编辑 `config/schema.yaml` | 声明值 + purpose + scope + type，新增字段自动出现在配置工具 |
+| 运维 | 环境变量 | 密钥类字段（`from_env=true`）只能从环境变量读 |
+
+**图形化（日常推荐）**：在主应用（端口 8050）点击右下角 **⚙️ 悬浮按钮**，无缝滑出配置抽屉，修改后点击保存即可，支持 `user.yaml` 和 `.env` 热重载。
+
+**独立工具（降级 / 运维）**：主应用挂了，或需要单独一个干净的配置面板时，运行 `task-planner-config`，浏览器访问 <http://127.0.0.1:8051>。
+
+- 自动从 `cog.hub.snapshot()` 生成表单（新增字段无需改工具代码）
+- 普通配置写 `user.yaml`，密钥写 `.env`
+- 可点「重新加载」从磁盘重读（内部调用 `hub.reload()`）
+- 保存后主应用需重启生效：两个进程各持有自己的 hub 实例，通过文件系统间接通信
+- 与主应用完全隔离：不 import 主应用、不连 DB、不连 LLM
+
+端口覆盖：
+
+```bash
+CONFIG_UI_HOST=127.0.0.1
+CONFIG_UI_PORT=8051
+```
+
+**手改**：`config/user.yaml`（普通配置）+ `.env`（密钥）。
+
+**代码引用**：
+
+```python
+from task_planner.infrastructure.cog import hub
+# hub.user.THEME / hub.dev.LLM_TIMEOUT
+```
+
+______________________________________________________________________
+
+## 🎮 使用示例
+
+### 1. 新建任务
+
+输入示例：
+
+> "教我做甜口西红柿炒鸡蛋，需要详细步骤"
+
+点击 **🚀 开始规划**，系统会：
+
+1. 识别意图（是否需要规划）
+1. 生成 DAG（节点 + 依赖边）
+1. 细化每个节点的操作细节（如启用）
+1. 渲染交互式流程图
+
+### 2. 节点操作
+
+- 点击流程图节点 → 右侧显示前置条件、操作细节、后置条件
+- **▶️ 开始执行** 运行根节点，执行完成后进入 interrupt 等待用户确认
+- **✅ 完成 / ⏭️ 跳过 / ❌ 失败** 单节点操作
+- 系统自动解锁下游（`done` 解锁 hard 依赖，`failed` 仅解锁 soft 边）
+
+### 3. 历史记录
+
+- **继续执行**：从中断点恢复
+- **重新规划**：基于原始需求重新生成
+- **修改规划**：微调后重新规划
+- **重试失败节点**：自动重试失败节点
+- **批量删除**：清除历史数据
+
+### 4. 数据导出
+
+- 图像：PNG / SVG
+- 数据：JSON / DOT / HTML（自包含交互式流程图）
 
 ______________________________________________________________________
 
@@ -404,243 +630,6 @@ task_planner/
 
 ______________________________________________________________________
 
-```
-
-## 🚀 快速开始
-
-### 环境要求
-
-- **Python 3.14+**（`StrEnum` / `NotRequired` / PEP 649 / PEP 695 原生）
-- **MongoDB**（本地或远程）
-- **LLM API Key**（OpenAI 兼容接口，如 DashScope）
-
-### 依赖项
-
-- 使用 `motor>=3.6.0`（异步 MongoDB 驱动，适配 FastAPI backend 持久 loop）；pymongo 作为底层依赖保留
-- 可选加速：`orjson`、`pyahocorasick`、`ruamel.yaml`、`psutil`
-- 运行时：`uvicorn[standard]>=0.30.0`；Dash：`dash[async,fastapi]>=4.4.0`
-
-### 1. 安装
-
-```bash
-git clone https://github.com/Duckherewegoo/task-planner.git task-planner
-cd ./task-planner
-
-# 核心依赖
-pip install -e .
-
-# 可选加速 + 开发依赖
-pip install -e ".[orjson,dev]"
-```
-
-### 2. 起 MongoDB
-
-**方式 A：Docker（推荐）**
-
-```bash
-docker run -d --name task_mongodb -p 27017:27017 mongo:7.0
-```
-
-**方式 B：本地 mongod**
-
-```bash
-sudo systemctl start mongod
-```
-
-**完整使用流程**
-
-```bash
-# ── 开发模式（只 mongodb）──
-docker compose up -d
-task-planner                        # 主应用在宿主机跑
-
-# ── 生产模式（全容器）──
-export DASHSCOPE_API_KEY=sk-xxx
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-
-# ── 生产 + 配置工具 ──
-docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-    --profile config up -d
-
-# ── 看日志 ──
-docker compose logs -f app
-
-# ── 停 ──
-docker compose down                 # 停服务，保留数据卷
-docker compose down -v              # 停服务 + 删数据卷（危险）
-```
-
-**关于 .env 的说明**
-
-- **生产**：`.env` 放宿主机（不进镜像），compose 用它注入环境变量。关键：`.dockerignore` 里已排除 `.env`，不会误打进镜像。
-- **配置工具**：config-ui 服务挂载 `.env` 到容器里可写（因为工具要能改密钥）。生产环境慎用——可以只在内网开。
-
-### 3. 配置 `.env`
-
-在项目根目录创建 `.env`（参考 `.env.example`）：
-
-```bash
-# ── LLM（密钥类字段：必须从环境变量读，禁止落盘到 YAML）──
-DASHSCOPE_API_KEY=your_api_key
-DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-USE_MOCK_LLM=false              # 开发调试可设 true，跳过真实调用
-
-# ── MongoDB ──
-MONGO_HOST=localhost            # ⚠️ Docker Compose 网络里可用 "task_mongodb"
-MONGO_PORT=27017
-MONGO_DB=task_planner_db       # ⚠️ 集成测试库名须以 _test 结尾，否则跳过
-
-# ── 日志 ──
-DEBUG=false                     # 默认 false（生产安全）；调试时设 true
-LOG_CONSOLE_LEVEL=INFO
-
-# ── Checkpointer ──
-CHECKPOINTER_TYPE=memory        # memory / sqlite / postgres
-
-# ── 说明 ──
-# 其他普通配置（超时、并发、端口等）请改 config/schema.yaml。
-# 用户级偏好（主题、UI 端口）请改 config/user.yaml，见该文件内注释。
-```
-
-### 4. 启动
-
-```bash
-# 方式 A：pip 安装的入口
-task-planner
-
-# 方式 B：模块运行
-python -m task_planner.main.app
-```
-
-> 启动入口是 `src/task_planner/main/app.py`（FastAPI backend + uvicorn），**不是**旧的 `dash_app` 模块——迁移到 FastAPI backend 后启动方式从 `app.run()` / Werkzeug 改为 `uvicorn task_planner.main.app:server`。
-
-浏览器访问 <http://localhost:8050>。
-
-> ⚠️ **端口说明**：Dash 默认端口是 **8050**。7860 是 Gradio 的默认端口，**本项目已弃用 Gradio**，不要混用。
-
-### 5. 修改配置（两种方式）
-
-**日常使用（推荐）：**
-直接在主应用（端口 8050）点击右下角的 **⚙️ 悬浮按钮**，即可无缝滑出配置抽屉，修改后点击保存即可（支持 `user.yaml` 和 `.env` 热重载）。
-
-**独立工具（降级/运维）：**
-如果主应用挂了，或者你想单独打开一个干净的配置面板：
-
-```bash
-task-planner-config
-```
-
-浏览器访问 <http://127.0.0.1:8051>。
-
-**功能：**
-
-- 自动从 `cog.hub.snapshot()` 生成表单（新增字段无需改工具代码）
-- 普通配置写 `user.yaml`，密钥写 `.env`
-- 可点「重新加载」从磁盘重读（内部调用 `hub.reload()`）
-- 保存后主应用需重启生效
-- 与主应用完全隔离：不 import 主应用、不连 DB、不连 LLM
-
-**端口覆盖：**
-
-```bash
-CONFIG_UI_HOST=127.0.0.1
-CONFIG_UI_PORT=8051
-```
-
-______________________________________________________________________
-
-## 🎮 使用示例
-
-### 1. 新建任务
-
-输入示例：
-
-> "教我做甜口西红柿炒鸡蛋，需要详细步骤"
-
-点击 **🚀 开始规划**，系统会：
-
-1. 识别意图（是否需要规划）
-1. 生成 DAG（节点 + 依赖边）
-1. 细化每个节点的操作细节（如启用）
-1. 渲染交互式流程图
-
-### 2. 节点操作
-
-- 点击流程图节点 → 右侧显示前置条件、操作细节、后置条件
-- **▶️ 开始执行** 运行根节点，执行完成后进入 interrupt 等待用户确认
-- **✅ 完成 / ⏭️ 跳过 / ❌ 失败** 单节点操作
-- 系统自动解锁下游（`done` 解锁 hard 依赖，`failed` 仅解锁 soft 边）
-
-### 3. 历史记录
-
-- **继续执行**：从中断点恢复
-- **重新规划**：基于原始需求重新生成
-- **修改规划**：微调后重新规划
-- **重试失败节点**：自动重试失败节点
-- **批量删除**：清除历史数据
-
-### 4. 数据导出
-
-- 图像：PNG / SVG
-- 数据：JSON / DOT / HTML（自包含交互式流程图）
-
-### 5. 配置修改
-
-三种方式，按用户身份选择：
-
-| 身份 | 方式 | 影响范围 |
-|---|---|---|
-| 用户 | 启动 `task-planner-config` → 改字段 → 点保存 | 只影响 `config/user.yaml` 和 `.env` |
-| 用户 | 编辑 `config/user.yaml` | 仅 `scope=user` 的字段生效（防越权） |
-| 开发者 | 编辑 `config/schema.yaml` | 声明值 + purpose + scope + type，新增字段自动出现在配置工具 |
-| 运维 | 环境变量 | 密钥类字段（`from_env=true`）只能从环境变量读 |
-
-______________________________________________________________________
-
-## ⚙️ 配置说明
-
-| 变量 | 说明 | 默认值 / 备注 |
-|---|---|---|
-| `DASHSCOPE_API_KEY` | LLM API Key | 必填 |
-| `DASHSCOPE_BASE_URL` | API Base URL | DashScope 兼容模式 |
-| `USE_MOCK_LLM` | 跳过真实 LLM 调用（开发 / 评估） | `false` |
-| `MONGO_HOST` | MongoDB 主机 | `localhost`（宿主机跑应用时）；Docker 网络内用 `task_mongodb` |
-| `MONGO_PORT` | MongoDB 端口 | `27017` |
-| `MONGO_DB` | 数据库名 | `task_planner_db`（`*_test` 结尾才跑集成测试） |
-| `DEBUG` | 调试模式 | `false` |
-| `LOG_CONSOLE_LEVEL` | 控制台日志级别 | `INFO`（`DEBUG=true` 时为 `DEBUG`） |
-| `CHECKPOINTER_TYPE` | LangGraph checkpoint 后端 | `memory` |
-| `CHECKPOINT_DB_PATH` | SQLite 路径（type=sqlite 时） | `checkpoints.db` |
-| `LLM_MAX_CONCURRENT` | 最大并发 LLM 请求 | `10` |
-| `LLM_TIMEOUT` | LLM 请求超时（秒） | `120` |
-| `LLM_MAX_RETRIES` | 重试次数 | `3` |
-| `LLM_NODE_TIMEOUT` | 单节点执行超时（秒） | `60` |
-| `DASH_HOST` | Dash 监听地址 | `0.0.0.0` |
-| `DASH_PORT` | Dash 监听端口 | `8050` |
-
-### 配置读取顺序
-
-```text
-环境变量（仅 from_env=true 的字段，如密钥）
-        ↓ 覆盖
-config/user.yaml（仅 scope=user 的字段）
-        ↓ 覆盖
-config/schema.yaml（默认值）
-```
-
-**密钥类字段（如 `DASHSCOPE_API_KEY`）永远不落盘**，只从环境变量读——`schema.yaml` 里以 `from_env: true` 声明，运行时经 `ConfigEntry` 护栏校验。
-
-完整配置声明见 `config/schema.yaml`；配置中枢代码见 `src/task_planner/infrastructure/cog/`。
-
-**推荐操作方式：**
-
-- **[图形化]** `task-planner-config`（自动生成表单）
-- **[手改]** `config/user.yaml`（普通）+ `.env`（密钥）
-- **[代码引用]** `from task_planner.infrastructure.cog import hub`
-  - `hub.user.THEME` / `hub.dev.LLM_TIMEOUT`
-
-______________________________________________________________________
-
 ## 🧪 开发与测试
 
 ### 测试
@@ -662,16 +651,14 @@ USE_MOCK_LLM=true pytest -m eval
 pytest -m unit
 ```
 
-**测试分层说明：**
-
 | Marker | 说明 |
 |---|---|
-| `unit` | 纯逻辑测试，无 I/O，无 LLM，无 DB（231 passed） |
-| `integration` | 集成测试，需外部服务（MongoDB / redis 等）——共 44 个（43 MongoDB + 1 redis），日常 `pytest` 默认排除 |
+| `unit` | 纯逻辑测试，无 I/O，无 LLM，无 DB（213 passed） |
+| `integration` | 集成测试，需外部服务（MongoDB / redis 等）——共 57 个（MongoDB + redis），日常 `pytest` 默认排除 |
 | `eval-live` | 评估套件，默认走真实 LLM |
 | `slow` | 慢速测试 |
 
-**当前测试规模**：231 passed（单元）+ 44 deselected（integration / eval_live）
+**当前测试规模**：213 passed（单元）+ 57 deselected（integration / eval_live）。
 
 ### 代码质量
 
@@ -846,6 +833,62 @@ cat .env
 
 ______________________________________________________________________
 
+## ⚠️ 注意事项与已知限制
+
+### 运行与部署
+
+- **端口**：Dash 默认端口 **8050**（`DASH_HOST` / `DASH_PORT` 可覆盖）；7860 是 Gradio 的默认端口，本项目已弃用 Gradio，不要混用。
+- **`.env` 生产要点**：生产模式下 `.env` 放宿主机、不进镜像，compose 用它注入环境变量；`.dockerignore` 已排除 `.env`，不会误打进镜像。
+- **配置工具挂载**：config-ui 服务挂载 `.env` 到容器里可写（工具要能改密钥），生产环境慎用，可以只在内网开。
+- **集成测试库名**：`MONGO_DB` 须以 `_test` 结尾才跑集成测试，否则跳过。
+
+### 异步客户端的已知代价
+
+Dash WSGI 一次性 loop 问题已解决，四层已统一到 uvicorn 持久 loop，`AsyncOpenAI` 与 Motor 均可跨回调复用。但 `AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 绑定创建时的 event loop，按 loop 缓存策略仍有如下代价：
+
+- loop 变化时旧 client 绑定的 loop 已死，无法显式 `await close()`，连接池随 GC 回收，可能留 `ResourceWarning`；生产单 loop 不触发。
+- 并发上限 `asyncio.Semaphore` 是**每 loop 独立**的，生产单 loop 场景等价于全局上限。
+- `pytest-asyncio` 每用例新建 loop，靠 autouse fixture 调 `aclose_llm_client()` 在同 loop 内关闭来规避；测试侧因此不会遗留连接池。
+
+### 工程约定与归档
+
+**`CHANGELOG.md`**：项目采用 **per-module changelog**，每个模块的历史变更集中在 `CHANGELOG.md`。源文件顶部只保留模块职责说明、最新一条变更、指针 `⚠️ 完整变更历史见 CHANGELOG.md。`。目的是提升源文件可读性，历史追溯仍可查 `CHANGELOG.md` + `git log`。
+
+**`good_addons.py`**：它没有被移除，而是被重构为**独立的 Web App 通用安全增强模块**（commit `f922862`：`feat(good_addons): 将 good_addons 变成一个事实性的 web app 通用安全增强独立模块`）。设计目标是可复制到其他 Dash / Flask 项目直接使用，因此作为"独立 drop-in 库"不参与 `scripts/changelog_migrate.py` 的集中迁移，Changelog 保留在文件内。现在生效的是 `utils/good_addons/` 子包，`abandon/good_addons_old.py` 是旧版实现，两者不要混淆。
+
+**`async_runtime.py`**：已移入 `abandon/async_runtime.py`，运行路径（`services/`）无任何 import，不参与运行、不进 wheel。归档保留作回退基线，对应 ADR-0009 撤销条件第 4 条，万一 FastAPI backend 出问题可快速回退。
+
+**`abandon/` 目录**：保留归档、不参与运行。理由：出奇怪 bug 时可 diff 出「是否重构引入」；`scripts/check_config_drift.py --old` 仍用它做基线；`pyproject.toml` 里 `[tool.setuptools.packages.find]` 设了 `exclude = ["task_planner.abandon*"]`，不会打包进 wheel。三条约定：`.gitignore` 里不要加 `abandon/`；`src/` 下所有代码不引用 `abandon.*`；`scripts/changelog_migrate.py` 已排除 `abandon/*`，不要迁移其 Changelog。
+
+______________________________________________________________________
+
+## 🗄️ 已废弃
+
+本章集中存放已被新方案取代的旧架构、旧口径与旧行为，仅作演进留痕，不代表当前状态。
+
+### 旧异步边界与决策链
+
+关于「全链路异步」的决策链：ADR-0002 曾选 `AsyncOpenAI` + Motor 全链路异步，在 WSGI 一次性 loop 下 `httpx.AsyncClient` 绑 loop 失效而作废；ADR-0001 退回同步 pymongo + `async_runtime` 妥协；迁移 FastAPI backend（ADR-0009，2026-11-23 ~ 11-25）后 uvicorn 提供持久 loop，`AsyncOpenAI` 与 Motor 才真正落地。
+
+随之废弃的具体旧方：
+
+- **Dash WSGI backend**：每次回调创建一次性 loop，`asyncio.create_task` 任务被取消，引发 `Event loop is closed` / 后台任务静默取消；同步 pymongo 是当时的妥协方案（2026-10-14 从 Motor 迁走，2026-11-25 迁回 Motor 异步）。
+- **`async_runtime`**：旧常驻 loop 方案，已移入 `abandon/async_runtime.py`；运行路径无 import，`pyproject.toml` 的 `[tool.setuptools.packages.find]` 已排除 `abandon*`，不进 wheel。
+- **旧启动方式**：`app.run()` / Werkzeug 与旧的 `dash_app` 模块；当前为 `uvicorn task_planner.main.app:server`。
+- **ADR-0001 / ADR-0002**：分别被 0009 与 0001 取代；`docs/adr/0009-fastapi-async-boundary.md` 是当前异步边界决策，`docs/DESIGN_task_context_v1.md` 与 `tests/abandon/old_eval_suite/`（旧 Crucible 套件）同为归档留痕。
+
+### Gradio
+
+本项目已弃用 Gradio（对应 `docs/adr/0003-gradio-to-dash.md` 的决策记录），7860 是 Gradio 默认端口，当前一律用 Dash 的 8050。`abandon/if_quart/quart_app.py` 是早期 Quart 方案尝试，同样不参与运行。
+
+### 旧口径与旧行为
+
+- **测试徽章与工程特性里的 `213 passed` /「213 单元测试 + 57 集成测试」**：旧口径，当前为 231 passed（单元）+ 44 deselected（integration / eval_live）。
+- **`start_stream` 的「复用已有 runner」**：旧描述为"启动前先查 `_runner_tasks`，已存在且未完成则直接复用，不再新建"；2026-11-26 边界防御后改为重复启动直接 `raise RuntimeError`。
+- **更新日志中 2026-10-14 的「DB 客户端从 Motor 迁移到同步 pymongo」**：旧 WSGI 架构下的妥协，已由 2026-11-25 的 FastAPI backend 迁移撤销；该行保留在更新日志中作为历史记录。
+
+______________________________________________________________________
+
 ## 🤝 贡献
 
 欢迎 Issue 和 PR。提交前请确保：
@@ -880,66 +923,6 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-## ℹ️ 已知问题
-
-### 关于异步边界（2026-11-26 现状）
-
-**已解决**：Dash WSGI 一次性 loop 问题——UI 回调 / 后台任务 / LLM / DB 四层已统一到 uvicorn 持久 loop，`AsyncOpenAI` 与 Motor 均可跨回调复用。
-
-**仍需注意（按 loop 缓存的代价）**：`AsyncOpenAI` / `asyncio.Lock` / `asyncio.Semaphore` 绑定创建时的 event loop。客户端层用「按 loop 缓存」防御，`aclose_llm_client()` 挂在 FastAPI shutdown 中 `await` 关闭，但：
-
-- loop 变化时旧 client 绑定的 loop 已死，无法显式 `await close()`，连接池随 GC 回收，可能留 `ResourceWarning`；
-- 并发上限 `asyncio.Semaphore` 是**每 loop 独立**的，生产单 loop 场景等价于全局上限；
-- `pytest-asyncio` 每用例新建 loop，靠 autouse fixture 调 `aclose_llm_client()` 在同 loop 内关闭来规避。
-
-| 层 | 选型 | 理由 |
-|---|---|---|
-| UI 回调 | async（FastAPI backend） | uvicorn 持久 loop |
-| 后台任务 | 直接 `asyncio.create_task` | 同一 loop 内跨回调存活 |
-| DB 客户端 | Motor 异步 | 绑定 uvicorn loop，连接池复用 |
-| LLM 客户端 | `AsyncOpenAI`（按 loop 缓存 + Semaphore） | 真异步调用；shutdown 时 `await aclose_llm_client()` 关闭连接池 |
-
-### 关于 `good_addons.py`
-
-它**没有被移除**，而是被重构为**独立的 Web App 通用安全增强模块**（commit `f922862`：`feat(good_addons): 将 good_addons 变成一个事实性的 web app 通用安全增强独立模块`）。设计目标是可复制到其他 Dash / Flask 项目直接使用，因此 Changelog 保留在文件内，不参与 `scripts/changelog_migrate.py` 的集中迁移。
-
-> `abandon/good_addons_old.py` 是它的**旧版实现**，两者不要混淆：现在生效的是 `utils/good_addons/` 子包。
-
-### 关于 `async_runtime.py`
-
-**已移入 `abandon/async_runtime.py`**（见项目结构），运行路径（`services/`）已无任何 import，不参与运行、不进 wheel。保留归档是为了万一 FastAPI backend 出问题可快速回退（对应 ADR-0009 撤销条件第 4 条）。
-
-### 关于 `CHANGELOG.md`
-
-项目采用 **per-module changelog**——每个模块的历史变更集中在 `CHANGELOG.md`。源文件顶部只保留：
-
-- 模块职责说明
-- 最新一条变更
-- 指针：`⚠️ 完整变更历史见 CHANGELOG.md。`
-
-**目的**：源文件可读性提升；历史追溯仍可查（`CHANGELOG.md` + `git log`）。
-
-### 关于 `good_addons.py` 的 Changelog
-
-它是"独立 drop-in 库"——不参与 Changelog 迁移，Changelog 保留在文件内。**理由**：它设计为可复制到任何项目，文件内保留完整历史是合理的。
-
-### 关于 `abandon/` 目录
-
-保留归档，不参与运行。理由：
-
-- 出奇怪 bug 时可 diff 出「是否重构引入」
-- `scripts/check_config_drift.py --old` 仍用它做基线
-- `pyproject.toml` 里 `[tool.setuptools.packages.find]` 设了
-  `exclude = ["task_planner.abandon*"]`，不会打包进 wheel
-
-**不要 ignore**：`.gitignore` 里不要加 `abandon/`。
-
-**不要 import**：`src/` 下所有代码不引用 `abandon.*`。
-
-**不要迁移 Changelog**：`scripts/changelog_migrate.py` 已排除 `abandon/*`。
-
-______________________________________________________________________
-
 ## ℹ️ 更新日志（项目级）
 
 | 日期 | 主题 | 影响 |
@@ -960,9 +943,7 @@ ______________________________________________________________________
 | 2026-10-14 | MongoDB 集成测试（43 个） | `tests/test_package/test_mongodb.py` |
 | 2026-10-14 | `TaskSession` 死字段清理 + 双轨边界文档化 | `agent/session.py` / `docs/DESIGN_task_context_v1.md` |
 
-完整历史：`CHANGELOG.md` + `git log`
-
-决策历史索引：`docs/adr/0000-index.md`
+架构决策文档：[`docs/ARCH_FUTURE.md`](docs/ARCH_FUTURE.md)（UI / 任务层边界演进）、[`docs/DESIGN_task_context_v2.md`](docs/DESIGN_task_context_v2.md)（TaskSession / TaskStreamState 双轨）；决策历史索引：`docs/adr/0000-index.md`。完整历史：`CHANGELOG.md` + `git log`。
 
 ______________________________________________________________________
 

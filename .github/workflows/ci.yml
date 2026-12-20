@@ -54,9 +54,34 @@ jobs:
           # markexpr 已排除 integration 测试，不会加载 redis 相关文件
           pip install -e ".[dev]" --no-cache-dir
       - run: sudo apt-get update && sudo apt-get install -y libxml2-dev libxslt1-dev
-      - run: pytest tests/ -q -n auto -m 'not integration and not eval and not eval_live' --cov=src --cov-report=xml
+      - run: pytest tests/ -q -n auto -m 'not integration and not eval and not eval_live' --cov=src --cov-report=xml --junitxml=report.xml
         env:
-          USE_MOCK_LLM: "true"      
+          USE_MOCK_LLM: "true"
+      - name: Parse test count
+        id: testcount
+        run: |
+          COUNT=$(python -c "
+          import xml.etree.ElementTree as ET
+          root = ET.parse('report.xml').getroot()
+          passed = 0
+          for tc in root.findall('.//testcase'):
+              if tc.find('skipped') is not None:
+                  continue
+              if tc.find('failure') is None and tc.find('error') is None:
+                  passed += 1
+          print(passed)
+          ")
+          echo "count=$COUNT" >> $GITHUB_OUTPUT
+      - name: Update test count badge
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: 383576bfb8d19ca572771bec334d3b34
+          filename: task_planner_tests.json
+          label: tests
+          message: ${{ steps.testcount.outputs.count }} passed
+          color: brightgreen
       - name: Upload coverage reports
         uses: codecov/codecov-action@v4
         with:
